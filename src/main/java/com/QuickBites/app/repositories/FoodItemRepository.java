@@ -1,19 +1,12 @@
 package com.QuickBites.app.repositories;
 
-import java.util.List;
-
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Query;
-import org.springframework.stereotype.Repository;
-
 import com.QuickBites.app.entities.FoodItem;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.JpaRepository;
 
-@Repository
-public interface FoodItemRepository extends JpaRepository<FoodItem,Long>{
-		boolean existsByNameIgnoreCase(String name);
-		
-		@Query("SELECT f from FoodItem f LEFT JOIN FETCH f.foodVariants")
-		List<FoodItem> findAllWithVariants();
-		
-		boolean existsByCategoryId(Long id);
+public interface FoodItemRepository extends JpaRepository<FoodItem,Long> {
+    @EntityGraph(attributePaths="category")
+    Page<FoodItem> findAll(Pageable page);
 }

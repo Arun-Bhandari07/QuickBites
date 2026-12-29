@@ -1,31 +1,13 @@
 package com.QuickBites.app.configurations;
 
-import java.util.List;
-
-import org.springframework.context.annotation.Bean;
+import io.swagger.v3.oas.annotations.OpenAPIDefinition;
+import io.swagger.v3.oas.annotations.enums.SecuritySchemeType;
+import io.swagger.v3.oas.annotations.info.Info;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.security.SecurityScheme;
 import org.springframework.context.annotation.Configuration;
 
-import io.swagger.v3.oas.models.OpenAPI;
-import io.swagger.v3.oas.models.info.Info;
-import io.swagger.v3.oas.models.servers.Server;
-
 @Configuration
-public class SwaggerConfig {
-
-	@Bean
-	public OpenAPI swaggerCustomization() {
-		return new OpenAPI()
-				.info(
-					new Info()
-						.title("QuickBites")
-						.description("API Documentation for QuickBites App")
-					 )
-				.servers(
-					List.of(
-					new Server().url("http://localhost:8080").description("Local Development")
-					,new Server().url("www.QuickBites.com")
-						)
-					);
-		
-	}
-}
+@OpenAPIDefinition(info = @Info(title = "QuickBites Core", version = "2"), security = @SecurityRequirement(name = "bearer"))
+@SecurityScheme(name = "bearer", type = SecuritySchemeType.HTTP, scheme = "bearer", bearerFormat = "JWT")
+public class SwaggerConfig {}

@@ -1,7 +1,7 @@
 package com.QuickBites.app.services;
 
 import java.util.Collection;
-import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -26,8 +26,9 @@ public class CustomUserDetails implements UserDetails {
 	public Collection<? extends GrantedAuthority> getAuthorities(){
 		return user.getRoles()
 				.stream()
-				.map(role->new SimpleGrantedAuthority(role.getRole().name()))
-				.collect(Collectors.toList());
+				.flatMap(role -> Stream.concat(Stream.of(role.getRole()),
+						role.getPermissions().stream().map(p -> p.getName())))
+				.distinct().map(SimpleGrantedAuthority::new).toList();
 	}
 	
 	@Override

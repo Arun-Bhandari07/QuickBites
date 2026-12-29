@@ -10,22 +10,23 @@ import jakarta.validation.constraints.Size;
 		public CustomerRegisterRequest() {}
 		
 		@NotBlank(message="Firstname should be filled")
-		@Pattern(regexp = "^[A-Za-z]{2,}$", message = "Firstname must contain only letters and be at least 2 characters")
+		@Size(max=80)
 		private String firstName;
 		
 		@NotBlank(message="Lastname should be filled")
-		@Pattern(regexp = "^[A-Za-z]{2,}$", message = "Lastname must contain only letters and be at least 2 characters")
+		@Size(max=80)
 		private String lastName;
 		
 		@NotBlank(message="Username must not be blank")
-		@Size(min=3, message="Username must be at least 3 characters")
+		@Pattern(regexp="[A-Za-z0-9_.-]{3,30}", message="Use 3-30 letters, digits, dots, underscores or hyphens")
 		private String userName;
 		
 		@NotBlank(message="Password must not be empty")
-		@Size(min=8, message="Password must be at least 8 characters")
+		@Size(min=8, max=72)
 		private String password;
 		
-		@NotBlank(message="Password must not be empty")
+		@NotBlank
+		@Size(max=254)
 		@Email(message = "Invalid email format")
 		private String email;
 		

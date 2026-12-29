@@ -1,6 +1,7 @@
 package com.QuickBites.app.DTO;
 
 import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 
 public class AddToCartRequest {
@@ -8,11 +9,11 @@ public class AddToCartRequest {
 	@NotNull(message="Invalid addition of food Item with no id")
 	private Long foodItemId;
 	
-	@NotNull(message="Invalid addition of food Variatn with no id")
+	@NotNull
 	private Long foodVariantId;
 	
 	
-	@Max(value = 10, message = "Cannot add more than 10 items in cart. Please contact us directly")
+	@Min(1) @Max(10)
 	private  int quantity;
 	
 	public Long getFoodItemId() {

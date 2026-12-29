@@ -1,14 +1,10 @@
 
 package com.QuickBites.app.entities;
 
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-
-import org.hibernate.annotations.CreationTimestamp;
-import org.hibernate.annotations.UpdateTimestamp;
 
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
@@ -27,7 +23,7 @@ import jakarta.validation.constraints.NotNull;
 
 @Entity
 @Table(name="_user")
-public class User {
+public class User extends BaseEntity {
 	
 	public User() {}
 	
@@ -55,17 +51,9 @@ public class User {
 	@Column(unique=true, nullable=true)
 	private String phone;
 	
-	@CreationTimestamp
-	private LocalDateTime createdAt;
 	
-	@UpdateTimestamp
-	private LocalDateTime updatedAt;
-	
-	@Column(nullable=false)
-	private int trustScore = 5;
-	
-	
-	@ManyToMany(fetch = FetchType.EAGER)
+	@ManyToMany(fetch = FetchType.LAZY)
+	@org.hibernate.annotations.BatchSize(size=50)
 	@JoinTable(
 			name="user_roles",
 			joinColumns = @JoinColumn(name="user_id"),
@@ -130,20 +118,12 @@ public class User {
 		this.phone = phone;
 	}
 
-	public LocalDateTime getCreatedAt() {
-		return createdAt;
-	}
-	
 	public Set<UserRole> getRoles(){
 		return this.roles;
 	}
 	
 	public void setRoles(Set<UserRole> role) {
 		this.roles = role;
-	}
-
-	public LocalDateTime getUpdatedAt() {
-		return updatedAt;
 	}
 
 	public List<Address> getAddress() {
@@ -154,13 +134,6 @@ public class User {
 		this.address = address;
 	}
 
-	public int getTrustScore() {
-		return trustScore;
-	}
-
-	public void setTrustScore(int trustScore) {
-		this.trustScore = trustScore;
-	}
 	
 	
 }

@@ -2,8 +2,6 @@ package com.QuickBites.app.entities;
 
 import java.math.BigDecimal;
 
-import com.fasterxml.jackson.annotation.JsonBackReference;
-
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -11,21 +9,17 @@ import jakarta.persistence.Id;
 import jakarta.persistence.ManyToOne;
 
 @Entity
-public class OrderItem {
+public class OrderItem extends BaseEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
     @ManyToOne
-    @JsonBackReference
     private Order order;
 
-    @ManyToOne
-    private FoodItem foodItem;
-
-    @ManyToOne
-    private FoodVariant variant;
+    private String foodName;
+    private String variantName;
 
     private int quantity;
 
@@ -47,21 +41,10 @@ public class OrderItem {
 		this.order = order;
 	}
 
-	public FoodItem getFoodItem() {
-		return foodItem;
-	}
-
-	public void setFoodItem(FoodItem foodItem) {
-		this.foodItem = foodItem;
-	}
-
-	public FoodVariant getVariant() {
-		return variant;
-	}
-
-	public void setVariant(FoodVariant variant) {
-		this.variant = variant;
-	}
+	public String getFoodName() { return foodName; }
+	public String getVariantName() { return variantName; }
+	public void setFoodName(String name) { this.foodName = name; }
+	public void setVariantName(String name) { this.variantName = name; }
 
 	public int getQuantity() {
 		return quantity;

@@ -1,101 +1,56 @@
 package com.QuickBites.app.controller;
 
-
-
-import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
-
-import com.QuickBites.app.DTO.ApiResponse;
-import com.QuickBites.app.DTO.ChangePasswordDTO;
-import com.QuickBites.app.DTO.ConfirmEmailChangeDTO;
-import com.QuickBites.app.DTO.ConfirmPasswordChangeDTO;
-import com.QuickBites.app.DTO.InitiateEmailChangeDTO;
-import com.QuickBites.app.DTO.UpdateProfileDTO;
-import com.QuickBites.app.DTO.UserProfileDTO;
+import com.QuickBites.app.DTO.*;
+import com.QuickBites.app.services.CustomUserDetails;
 import com.QuickBites.app.services.UserService;
-
-import io.swagger.v3.oas.annotations.tags.Tag;
+import com.QuickBites.app.utilities.Pages;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.*;
+import java.util.Set;
+import org.springframework.data.web.PagedModel;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.*;
 
 @RestController
-@RequestMapping("/api/v1/user")
-@Tag(name="User Operations" ,description="Get profile detail, update profile")
+@RequestMapping("/api/v1")
 public class UserController {
+    private final UserService users;
+    public UserController(UserService users) { this.users = users; }
+    public record Roles(@NotEmpty Set<@NotNull @Positive Integer> roleIds) {}
 
-	private final UserService userService;
+    @GetMapping("/users/me")
+    public UserProfileDTO profile(@AuthenticationPrincipal CustomUserDetails principal) {
+        return users.get(principal.getUser().getId());
+    }
 
-	public UserController(UserService userService) {
-		this.userService = userService;
-	}
+    @PutMapping("/users/me")
+    public UserProfileDTO edit(@AuthenticationPrincipal CustomUserDetails principal, @Valid @RequestBody UpdateProfileDTO body) {
+        return users.update(principal.getUser().getId(), body);
+    }
 
-	@GetMapping("/get-profile-detail")
-	public ResponseEntity<UserProfileDTO> getMyProfile() {
-		Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-		String username = authentication.getName();
+    @GetMapping("/admin/users") @PreAuthorize("hasAuthority('USER_READ')")
+    public PagedModel<UserProfileDTO> list(@RequestParam(defaultValue="0") int page, @RequestParam(defaultValue="20") int size) {
+        return new PagedModel<>(users.list(Pages.byId(page, size)));
+    }
 
-		UserProfileDTO userProfile = userService.getUserProfile(username);
-		return ResponseEntity.ok(userProfile);
-	}
+    @GetMapping("/admin/users/{id}") @PreAuthorize("hasAuthority('USER_READ')")
+    public UserProfileDTO get(@PathVariable int id) { return users.get(id); }
 
-	@PutMapping("/update-profile")
-	public ResponseEntity<UserProfileDTO> updateMyProfile(@Valid @RequestBody UpdateProfileDTO updateData) {
-		String username = SecurityContextHolder.getContext().getAuthentication().getName();
-		UserProfileDTO updatedProfile = userService.updateUserProfile(username, updateData);
-		return ResponseEntity.ok(updatedProfile);
-	}
+    @PostMapping("/admin/users") @PreAuthorize("hasAuthority('USER_CREATE')") @ResponseStatus(HttpStatus.CREATED)
+    public UserProfileDTO add(@Valid @RequestBody CustomerRegisterRequest body) { return users.registerCustomer(body); }
 
-	@PostMapping("/profile/initiate-password-change")
-	public ResponseEntity<ApiResponse<String>> initiateMyPasswordChange(
-			@Valid @RequestBody ChangePasswordDTO passwordData) {
-		String username = SecurityContextHolder.getContext().getAuthentication().getName();
-		userService.initiatePasswordChange(username, passwordData);
+    @PutMapping("/admin/users/{id}") @PreAuthorize("hasAuthority('USER_UPDATE')")
+    public UserProfileDTO update(@PathVariable int id, @Valid @RequestBody UpdateProfileDTO body) {
+        return users.update(id, body);
+    }
 
-		ApiResponse<String> response = new ApiResponse<>("success",
-				"Validation successful. An OTP has been sent to your email to confirm the change.", null);
-		return ResponseEntity.ok(response);
-	}
+    @PutMapping("/admin/users/{id}/roles") @PreAuthorize("hasRole('ADMIN')")
+    public UserProfileDTO assign(@PathVariable int id, @Valid @RequestBody Roles body) {
+        return users.assign(id, body.roleIds());
+    }
 
-	@PostMapping("/profile/confirm-password-change")
-	public ResponseEntity<ApiResponse<String>> confirmMyPasswordChange(
-			@Valid @RequestBody ConfirmPasswordChangeDTO confirmRequest) {
-
-		String username = SecurityContextHolder.getContext().getAuthentication().getName();
-		userService.confirmPasswordChange(username, confirmRequest.getOtp());
-
-		ApiResponse<String> response = new ApiResponse<>("success", "Password changed successfully.", null);
-		return ResponseEntity.ok(response);
-	}
-	
-	  @PostMapping("/profile/initiate-email-change")
-	    public ResponseEntity<ApiResponse<String>> initiateMyEmailChange(
-	            @Valid @RequestBody InitiateEmailChangeDTO emailChangeData) {
-	        
-	        String username = SecurityContextHolder.getContext().getAuthentication().getName();
-	        userService.initiateEmailChange(username, emailChangeData);
-
-	        ApiResponse<String> response = new ApiResponse<>("success",
-	            "An OTP has been sent to your NEW email address to complete the change.", null);
-	        return ResponseEntity.ok(response);
-	    }
-	  
-	  @PostMapping("/profile/confirm-email-change")
-	    public ResponseEntity<ApiResponse<String>> confirmMyEmailChange(
-	            @Valid @RequestBody ConfirmEmailChangeDTO confirmRequest) {
-	        
-	        String username = SecurityContextHolder.getContext().getAuthentication().getName();
-	        userService.confirmEmailChange(username, confirmRequest.getOtp());
-
-	        ApiResponse<String> response = new ApiResponse<>("success", "Your email address has been successfully updated.", null);
-	        return ResponseEntity.ok(response);
-	    }
-	  
-	  
-	  
+    @DeleteMapping("/admin/users/{id}") @PreAuthorize("hasAuthority('USER_DELETE')") @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable int id) { users.delete(id); }
 }

@@ -3,6 +3,7 @@ package com.QuickBites.app.controller;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -22,12 +23,13 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 
 @RestController
+@PreAuthorize("hasAuthority('CART_MANAGE')")
 @RequestMapping("/api/v1/cart")
 @Tag(name="Cart Operations", description="Add,Update,Remove Items to Cart")
 public class CartController {
 
 	
-    private  CartService cartService;
+    private final CartService cartService;
     
     
     public CartController(CartService cartService) {
@@ -41,26 +43,25 @@ public class CartController {
         return ResponseEntity.ok(cart);
     }
 
-    @PostMapping("/add")
+    @PostMapping("/items")
     public ResponseEntity<CartItemResponseDTO> addToCart(@Valid @RequestBody AddToCartRequest request,
                                           Authentication authentication) {
     	 CartItemResponseDTO addedItemDTO = cartService.addItemToCart(request, authentication.getName());
         return ResponseEntity.status(HttpStatus.CREATED).body(addedItemDTO);
     }
 
-    @PutMapping("/update")
-    public ResponseEntity<Void> updateItem(@Valid @RequestBody CartUpdateRequest req, Authentication auth) {
-        cartService.updateCartItem(req, auth.getName());
-        return ResponseEntity.ok().build();
+    @PutMapping("/items/{itemId}")
+    public CartItemResponseDTO updateItem(@PathVariable Long itemId, @Valid @RequestBody CartUpdateRequest req, Authentication auth) {
+        return cartService.updateCartItem(itemId, req.quantity(), auth.getName());
     }
 
-    @DeleteMapping("/remove/{itemId}")
+    @DeleteMapping("/items/{itemId}")
     public ResponseEntity<Void> removeItem(@PathVariable("itemId") Long itemId, Authentication authentication) {
         cartService.removeItem(itemId, authentication.getName());
         return ResponseEntity.noContent().build();
     }
 
-    @DeleteMapping("/clear")
+    @DeleteMapping("/items")
     public ResponseEntity<Void> clearCart(Authentication authentication) {
         cartService.clearCart(authentication.getName());
         return ResponseEntity.noContent().build();

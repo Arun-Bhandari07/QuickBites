@@ -1,50 +1,40 @@
 package com.QuickBites.app.services;
 
-import java.util.List;
-import java.util.stream.Collectors;
-
-import org.springframework.stereotype.Service;
-
 import com.QuickBites.app.DTO.OrderResponseDTO;
-import com.QuickBites.app.DTO.StatusUpdateDTO;
-import com.QuickBites.app.Exception.ResourceNotFoundException;
-import com.QuickBites.app.entities.Order;
-import com.QuickBites.app.enums.KitchenStatus;
+import com.QuickBites.app.Exception.*;
+import com.QuickBites.app.enums.OrderStatus;
 import com.QuickBites.app.repositories.OrderRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class StaffService {
-	
-	private final OrderRepository orderRepo;
-	private final OrderService orderService;
-	private final DeliveryAgentAssignerService deliveryAgentAssignerService;
-	
-	public StaffService(OrderRepository orderRepo,OrderService orderService,DeliveryAgentAssignerService deliveryAgentAssignerService) {
-		this.orderRepo = orderRepo;
-		this.orderService = orderService;
-		this.deliveryAgentAssignerService=deliveryAgentAssignerService;
-	}
+    private final OrderRepository orders;
+    private final OrderService orderService;
 
-	public List<OrderResponseDTO> getOrderForKitchenDashboard(){
-		List<Order> orders = orderRepo.findOrderForKitchenDashboard();
-		List<OrderResponseDTO> res = orders.stream()
-							.map(
-								order -> orderService.convertToResponseDTO(order)
-								).collect(Collectors.toList());
-		return res;
-	}
-	
-	public void updateKitchenStatus(Long id, StatusUpdateDTO dto) {
-			Order order = orderRepo.findById(id)
-								.orElseThrow(()->new ResourceNotFoundException("Order with "+id+"doesn't exists"));
-			order.setKitchenStatus(dto.getKitchenStatus());
-			
-			if(dto.getKitchenStatus() == KitchenStatus.READY && order.getAssignedAgent()== null) {
-				deliveryAgentAssignerService.tryAssignDeliveryAgent(order);
-			}
-			orderRepo.save(order);
-	
-	}
-	
-	
+    public StaffService(OrderRepository orders, OrderService orderService) {
+        this.orders = orders;
+        this.orderService = orderService;
+    }
+
+    @Transactional(readOnly=true)
+    public Page<OrderResponseDTO> list(Pageable page) {
+        return orders.findAll(page).map(orderService::convertToResponseDTO);
+    }
+
+    @Transactional
+    public OrderResponseDTO updateKitchenStatus(Long id, OrderStatus next) {
+        var order = orders.findById(id).orElseThrow(() -> new ResourceNotFoundException("Order not found."));
+        boolean allowed = switch (order.getOrderStatus()) {
+            case PLACED -> next == OrderStatus.PREPARING;
+            case PREPARING -> next == OrderStatus.READY;
+            case READY -> next == OrderStatus.COMPLETED;
+            default -> false;
+        };
+        if (!allowed) throw new BadRequestException("Invalid order status change.");
+        order.setOrderStatus(next);
+        return orderService.convertToResponseDTO(order);
+    }
 }

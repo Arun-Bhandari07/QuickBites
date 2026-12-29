@@ -1,50 +1,26 @@
 package com.QuickBites.app.entities;
 
-import com.QuickBites.app.enums.RoleName;
-
-import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
+import java.util.HashSet;
+import java.util.Set;
+import jakarta.persistence.*;
 
 @Entity
-public class UserRole {
+public class UserRole extends BaseEntity {
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private int id;
+    private String role;
+    private String description;
 
-	@Id
-	@GeneratedValue(strategy=GenerationType.IDENTITY)
-	private int id;
-	
-	private String description;
-	
-	@Enumerated(EnumType.STRING)
-	private RoleName role;
-	
-	public int getId() {
-		return id;
-	}
+    @ManyToMany
+    @org.hibernate.annotations.BatchSize(size=50)
+    @JoinTable(name = "role_permissions", joinColumns = @JoinColumn(name = "role_id"),
+            inverseJoinColumns = @JoinColumn(name = "permission_id"))
+    private Set<Permission> permissions = new HashSet<>();
 
-	public void setId(int id) {
-		this.id = id;
-	}
-
-	public String getDescription() {
-		return description;
-	}
-
-	public void setDescription(String description) {
-		this.description = description;
-	}
-
-	public RoleName getRole() {
-		return role;
-	}
-
-	public void setRole(RoleName role) {
-		this.role = role;
-	}
-
-
-	
+    public int getId() { return id; }
+    public String getRole() { return role; }
+    public void setRole(String role) { this.role = role; }
+    public String getDescription() { return description; }
+    public void setDescription(String description) { this.description = description; }
+    public Set<Permission> getPermissions() { return permissions; }
 }

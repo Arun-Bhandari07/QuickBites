@@ -1,24 +1,14 @@
 package com.QuickBites.app.mapper;
 
-import org.springframework.stereotype.Component;
-
 import com.QuickBites.app.DTO.UserProfileDTO;
 import com.QuickBites.app.entities.User;
-@Component
-public class UserMapper {
+import com.QuickBites.app.entities.UserRole;
+import java.util.stream.Collectors;
 
-	public UserProfileDTO populateUserProfileDTO(User user)
-	{
-		if(user==null)
-		{
-			return null;
-		}
-		UserProfileDTO dto = new UserProfileDTO();
-		dto.setFirstName(user.getFirstName());
-		dto.setLastName(user.getLastName());
-		dto.setEmail(user.getEmail());
-		dto.setPhone(user.getPhone());
-		dto.setUsername(user.getUserName());
-		return dto;
-	}
+public class UserMapper {
+    public static UserProfileDTO toDto(User user) {
+        return new UserProfileDTO(user.getId(), user.getUserName(), user.getFirstName(), user.getLastName(),
+                user.getEmail(), user.getPhone(), user.getRoles().stream().map(UserRole::getRole).collect(Collectors.toSet()),
+                user.getCreatedAt(), user.getUpdatedAt());
+    }
 }

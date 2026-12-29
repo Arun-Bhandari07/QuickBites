@@ -9,15 +9,13 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 
 @Entity
-public class Address {
+public class Address extends BaseEntity {
 	@Id
 	@GeneratedValue(strategy=GenerationType.IDENTITY)
 	private Long id;
 
-	@Column(nullable=false)
 	private Double latitude;
 	
-	@Column(nullable=false)
 	private Double longitude;
 	
 	@Column(nullable=false)
@@ -28,7 +26,7 @@ public class Address {
 
 	
 	@ManyToOne
-	@JoinColumn(name="user_id")
+	@JoinColumn(name="user_id", nullable=false)
 	private User user;
 
 	public Double getLatitude() {

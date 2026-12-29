@@ -1,10 +1,9 @@
 package com.QuickBites.app.services;
 
-import java.util.List;
-import java.util.stream.Collectors;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.security.access.AccessDeniedException;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Service;
 
 import com.QuickBites.app.DTO.AddressRequestDTO;
@@ -16,13 +15,29 @@ import com.QuickBites.app.repositories.AddressRepository;
 import com.QuickBites.app.repositories.UserRepository;
 
 @Service
+@Transactional
 public class AddressService {
 
-    @Autowired
-    private AddressRepository addressRepo;
+    private final AddressRepository addressRepo;
+    private final UserRepository userRepo;
 
-    @Autowired
-    private UserRepository userRepo;
+    public AddressService(AddressRepository addressRepo, UserRepository userRepo) {
+        this.addressRepo = addressRepo;
+        this.userRepo = userRepo;
+    }
+
+    private Address owned(Long id, String username) {
+        return addressRepo.findByIdAndUserUserName(id, username)
+                .orElseThrow(() -> new ResourceNotFoundException("Address not found."));
+    }
+
+    public AddressResponseDTO get(Long id, String username) {
+        return view(owned(id, username));
+    }
+
+    public AddressResponseDTO update(Long id, AddressRequestDTO dto, String username) {
+        return apply(owned(id, username), dto);
+    }
 
     
     
@@ -32,32 +47,32 @@ public class AddressService {
 
         Address address = new Address();
         address.setUser(user);
+        return apply(address, dto);
+    }
+
+    private AddressResponseDTO apply(Address address, AddressRequestDTO dto) {
         address.setTitle(dto.getTitle());
         address.setFullAddress(dto.getFullAddress());
         address.setLatitude(dto.getLatitude());
         address.setLongitude(dto.getLongitude());
 
-        Address saved = addressRepo.save(address);
+        return view(addressRepo.save(address));
+    }
+
+    private AddressResponseDTO view(Address saved) {
         return new AddressResponseDTO(saved.getId(), saved.getTitle(), saved.getFullAddress(), saved.getLatitude(), saved.getLongitude());
     }
 
     
     
-    public List<AddressResponseDTO> getAddressesForUser(String username) {
-        List<Address> addresses = addressRepo.findByUserUserName(username);
-        return addresses.stream()
-                .map(addr -> new AddressResponseDTO(addr.getId(), addr.getTitle(), addr.getFullAddress(),
-                        addr.getLatitude(), addr.getLongitude()))
-                .collect(Collectors.toList());
+    @Transactional(readOnly=true)
+    public Page<AddressResponseDTO> getAddressesForUser(String username, Pageable page) {
+        return addressRepo.findByUserUserName(username, page).map(this::view);
     }
 
     
     
     public void deleteAddress(Long addressId, String username) {
-        Address address = addressRepo.findByIdAndUserUserName(addressId, username)
-            .orElseThrow(() -> new AccessDeniedException("Address not found or not owned by user"));
-
-        addressRepo.delete(address);
+        addressRepo.delete(owned(addressId, username));
     }
 }
-

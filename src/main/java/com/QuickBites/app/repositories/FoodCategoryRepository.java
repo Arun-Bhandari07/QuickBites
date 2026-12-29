@@ -7,5 +7,4 @@ import com.QuickBites.app.entities.FoodCategory;
 
 @Repository
 public interface FoodCategoryRepository extends JpaRepository<FoodCategory,Long> {
-	boolean existsByNameIgnoreCase(String categoryName);
 }

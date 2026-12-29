@@ -1,16 +1,12 @@
 package com.QuickBites.app.entities;
 
-import java.time.LocalDateTime;
-
-import org.hibernate.annotations.CreationTimestamp;
-
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 
 @Entity
-public class FoodCategory {
+public class FoodCategory extends BaseEntity {
 	
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -21,9 +17,6 @@ public class FoodCategory {
 	private String description;
 	
 	private String imageUrl;
-	
-	@CreationTimestamp
-	private LocalDateTime createdAt;
 	
 	private boolean active;
 	
@@ -57,14 +50,6 @@ public class FoodCategory {
 
 	public void setImageUrl(String imageUrl) {
 		this.imageUrl = imageUrl;
-	}
-
-	public LocalDateTime getCreatedAt() {
-		return createdAt;
-	}
-
-	public void setCreatedAt(LocalDateTime createdAt) {
-		this.createdAt = createdAt;
 	}
 
 	public boolean isActive() {

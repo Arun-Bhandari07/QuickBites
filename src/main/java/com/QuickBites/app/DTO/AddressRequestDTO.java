@@ -1,20 +1,19 @@
 package com.QuickBites.app.DTO;
 
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.*;
 
  public class AddressRequestDTO {
 
-    @NotNull
+    @DecimalMin("-90") @DecimalMax("90")
     private Double latitude;
 
-    @NotNull
+    @DecimalMin("-180") @DecimalMax("180")
     private Double longitude;
 
-    @NotBlank
+    @NotBlank @Size(max=80)
     private String title;
 
-    @NotBlank
+    @NotBlank @Size(max=255)
     private String fullAddress;
 
 	public Double getLatitude() {
@@ -51,5 +50,3 @@ import jakarta.validation.constraints.NotNull;
     
     
 }
-
-

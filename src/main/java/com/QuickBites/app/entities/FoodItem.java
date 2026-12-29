@@ -1,22 +1,14 @@
 package com.QuickBites.app.entities;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
-import java.util.List;
-
-import org.hibernate.annotations.CreationTimestamp;
-import org.hibernate.annotations.UpdateTimestamp;
-
-import jakarta.persistence.CascadeType;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.ManyToOne;
-import jakarta.persistence.OneToMany;
 
 @Entity
-public class FoodItem {
+public class FoodItem extends BaseEntity {
 	@Id
 	@GeneratedValue(strategy=GenerationType.IDENTITY)
 	private Long id;
@@ -29,14 +21,6 @@ public class FoodItem {
 	@ManyToOne
  	private FoodCategory category;
 	
-	@CreationTimestamp
-	private LocalDateTime createdAt;
-	
-	@UpdateTimestamp
-	private LocalDateTime updatedAt;
-
-	@OneToMany(mappedBy="foodItem", cascade=CascadeType.ALL, orphanRemoval=true)
-	private List<FoodVariant> foodVariants;
 	
 	public FoodCategory getCategory() {
 		return category;
@@ -86,22 +70,6 @@ public class FoodItem {
 		this.imageUrl = imageUrl;
 	}
 
-	public LocalDateTime getCreatedAt() {
-		return createdAt;
-	}
-
-	public void setCreatedAt(LocalDateTime createdAt) {
-		this.createdAt = createdAt;
-	}
-
-	public LocalDateTime getUpdatedAt() {
-		return updatedAt;
-	}
-
-	public void setUpdatedAt(LocalDateTime updatedAt) {
-		this.updatedAt = updatedAt;
-	}
-
 	public boolean getIsActive() {
 		return isActive;
 	}
@@ -110,13 +78,6 @@ public class FoodItem {
 		this.isActive = isActive;
 	}
 
-	public List<FoodVariant> getFoodVariants() {
-		return foodVariants;
-	}
-
-	public void setFoodVariants(List<FoodVariant> foodVariants) {
-		this.foodVariants = foodVariants;
-	}
 	
 	 
 	

@@ -10,6 +10,7 @@ public class LoginRequest {
 	private String username;
 	
 	@NotBlank(message="Password field should not be blank")
+	@Size(max=72)
 	private String password;
 	
 	public String getUsername() {

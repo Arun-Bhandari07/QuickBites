@@ -1,111 +1,47 @@
 package com.QuickBites.app.services;
 
-import java.util.List;
-import java.util.stream.Collectors;
-
-import org.springframework.stereotype.Service;
-
-import com.QuickBites.app.DTO.CreateFoodItemDTO;
-import com.QuickBites.app.DTO.FoodItemResponseDTO;
-import com.QuickBites.app.DTO.UpdateFoodItemDTO;
-import com.QuickBites.app.Exception.FileHandlingException;
-import com.QuickBites.app.Exception.ResourceAlreadyExistsException;
+import com.QuickBites.app.DTO.*;
 import com.QuickBites.app.Exception.ResourceNotFoundException;
-import com.QuickBites.app.entities.FoodCategory;
 import com.QuickBites.app.entities.FoodItem;
-import com.QuickBites.app.enums.ImageType;
 import com.QuickBites.app.mapper.FoodItemMapper;
-import com.QuickBites.app.repositories.FoodCategoryRepository;
 import com.QuickBites.app.repositories.FoodItemRepository;
-
-import jakarta.transaction.Transactional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@Transactional(readOnly=true)
 public class FoodItemService {
+    private final FoodItemRepository items;
+    private final FoodCategoryService categories;
 
-	private FoodItemMapper foodItemMapper;
-	
-	private FoodItemRepository foodItemRepo;
-	
-	private ImageService imageService;
-	
-	private FoodCategoryRepository foodCategoryRepo;
-	
-	public FoodItemService(FoodItemRepository foodItemRepo
-			,FoodItemMapper foodItemMapper
-			,ImageService imageService) {
-		this.foodItemMapper = foodItemMapper;
-		this.foodItemRepo = foodItemRepo;
-		this.imageService = imageService;
-	}
-	
-	public FoodItemResponseDTO addFoodItem(CreateFoodItemDTO createFoodItemDTO) {
-		if(foodItemRepo.existsByNameIgnoreCase(createFoodItemDTO.getName())) {
-			throw new ResourceAlreadyExistsException("Food Item Already Exists");
-		}
-		FoodItem foodItem = foodItemMapper.foodItemDTOToEntity(createFoodItemDTO);
-		foodItem = foodItemRepo.save(foodItem);
-		FoodItemResponseDTO foodItemResponse = foodItemMapper.entityToFoodItemResponse(foodItem);
-		return foodItemResponse;	
-	}
-	
-	public List<FoodItemResponseDTO> getFoodItemsWithVariants(){
-		List<FoodItem> foodItems = foodItemRepo.findAllWithVariants();
-		List<FoodItemResponseDTO> res = foodItems.stream().map(foodItem->foodItemMapper.entityToFoodItemResponse(foodItem))
-										.collect(Collectors.toList());
-		return res;
-		
-	}
-	
-	public FoodItemResponseDTO getFoodItem(Long id) {
-		FoodItem foodItem =  foodItemRepo.findById(id)
-				.orElseThrow(()->new ResourceNotFoundException("Cannot find Food Item with id: "+id));
-		FoodItemResponseDTO res = foodItemMapper.entityToFoodItemResponse(foodItem);
-		return res;
-	}
-	
-	@Transactional
-	public FoodItemResponseDTO updateFoodItemById(Long id,UpdateFoodItemDTO updateItem) {
-		FoodItem foodItem = foodItemRepo.findById(id)
-						.orElseThrow(()->new ResourceNotFoundException("Food Item Doesnt Exist for id:"+id));
-		
-		if(updateItem.getName()!=null) foodItem.setName(updateItem.getName());
-		if(updateItem.getDescription()!=null) foodItem.setDescription(updateItem.getDescription());
-		if(updateItem.isActive()!=null) foodItem.setIsActive(updateItem.isActive());
-		if(updateItem.getFoodCategoryId()!=null) {
-			FoodCategory category = foodCategoryRepo.findById(id)
-									.orElseThrow(()->new ResourceNotFoundException("Cannot find category with id: "+id));
-			foodItem.setCategory(category);
-		}
-		
-		
-		if(updateItem.getImage()!=null && !updateItem.getImage().isEmpty()) { 
-			String newImageUrl = imageService.saveImage(updateItem.getImage(), ImageType.FOOD_ITEM);
-			try {
-				if(foodItem.getImageUrl()!=null) {
-					imageService.deleteImage(foodItem.getImageUrl(), ImageType.FOOD_ITEM);
-					foodItem.setImageUrl(newImageUrl);
-				}	
-				
-			}catch(Exception e) {
-				imageService.deleteImage(newImageUrl, ImageType.FOOD_ITEM);
-				throw new FileHandlingException("Couldnt delete file: "+foodItem.getImageUrl());
-			}
-		}
-		foodItem =foodItemRepo.save(foodItem);
-		FoodItemResponseDTO res = foodItemMapper.entityToFoodItemResponse(foodItem);
-		return res;
-	}
-	
-	
-	public void deleteFoodItemById(Long id) {
-		FoodItem foodItem = foodItemRepo.findById(id)
-				.orElseThrow(()->new ResourceNotFoundException("Cannot find User with id"+id));
-		String imageUrl = foodItem.getImageUrl();
-		if(imageUrl!=null&& !foodItem.getImageUrl().isBlank()) {
-			imageService.deleteImage(imageUrl, ImageType.FOOD_ITEM);
-			}
-		foodItemRepo.deleteById(id);
-	}
-	
+    public FoodItemService(FoodItemRepository items, FoodCategoryService categories) {
+        this.items = items;
+        this.categories = categories;
+    }
+
+    FoodItem require(Long id) {
+        return items.findById(id).orElseThrow(() -> new ResourceNotFoundException("Food item not found."));
+    }
+
+    public Page<FoodItemResponseDTO> list(Pageable page) { return items.findAll(page).map(FoodItemMapper::toDto); }
+    public FoodItemResponseDTO get(Long id) { return FoodItemMapper.toDto(require(id)); }
+
+    @Transactional
+    @PreAuthorize("#id == null ? hasAuthority('FOOD_CREATE') : hasAuthority('FOOD_UPDATE')")
+    public FoodItemResponseDTO save(Long id, CreateFoodItemDTO body) {
+        FoodItem item = id == null ? new FoodItem() : require(id);
+        item.setName(body.name().strip());
+        item.setDescription(body.description());
+        item.setImageUrl(body.imageUrl());
+        item.setPrice(body.price());
+        item.setIsActive(body.active());
+        item.setCategory(categories.require(body.categoryId()));
+        return FoodItemMapper.toDto(items.save(item));
+    }
+
+    @Transactional @PreAuthorize("hasAuthority('FOOD_DELETE')")
+    public void delete(Long id) { items.delete(require(id)); }
 }

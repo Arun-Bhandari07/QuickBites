@@ -1,168 +1,90 @@
 package com.QuickBites.app.services;
 
+import com.QuickBites.app.DTO.*;
+import com.QuickBites.app.Exception.*;
+import com.QuickBites.app.entities.*;
+import com.QuickBites.app.repositories.*;
 import java.math.BigDecimal;
 import java.util.List;
-import java.util.Optional;
-
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
-
-import com.QuickBites.app.DTO.AddToCartRequest;
-import com.QuickBites.app.DTO.CartItemResponseDTO;
-import com.QuickBites.app.DTO.CartResponseDTO;
-import com.QuickBites.app.DTO.CartUpdateRequest;
-import com.QuickBites.app.Exception.ResourceNotFoundException;
-import com.QuickBites.app.Exception.UserNotFoundException;
-import com.QuickBites.app.entities.Cart;
-import com.QuickBites.app.entities.CartItem;
-import com.QuickBites.app.entities.FoodItem;
-import com.QuickBites.app.entities.FoodVariant;
-import com.QuickBites.app.entities.User;
-import com.QuickBites.app.repositories.CartItemRepository;
-import com.QuickBites.app.repositories.CartRepository;
-import com.QuickBites.app.repositories.FoodItemRepository;
-import com.QuickBites.app.repositories.FoodVariantRepository;
-import com.QuickBites.app.repositories.UserRepository;
-
-import jakarta.transaction.Transactional;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @Transactional
 public class CartService {
-	@Autowired
-	 private  CartRepository cartRepo;
-	@Autowired
-	 private  CartItemRepository cartItemRepo;
-	@Autowired
-	 private  UserRepository userRepo;
-	@Autowired
-	 private  FoodItemRepository foodItemRepo;
-	@Autowired
-	 private  FoodVariantRepository foodVariantRepo;
+    private final CartRepository cartRepo;
+    private final CartItemRepository cartItemRepo;
+    private final UserRepository userRepo;
+    private final FoodVariantService variants;
 
-	
-	public Cart getCartForUser(String username) {
-		return cartRepo.findByUserUserName(username)
-				.orElseGet(()->createCartForUser(username));
-	}
-	
-	
-	private Cart createCartForUser(String username) {
-		User user = userRepo.findByUserName(username)
-				.orElseThrow(()-> new UserNotFoundException("Cannot find User"));
-		Cart cart = new Cart();
-		cart.setUser(user);
-		return cartRepo.save(cart);
-	}
-	
-	
-	
-	public CartItemResponseDTO  addItemToCart(AddToCartRequest request, String username) {
-		Cart cart = getCartForUser(username);
-		
-	FoodItem foodItem = foodItemRepo.findById(request.getFoodItemId())
-							.orElseThrow(()->new ResourceNotFoundException("Food Item doesn't exist to add to cart"));
-	
-	FoodVariant variant = null;
-    if (request.getFoodVariantId() != null) {
-        variant = foodVariantRepo.findById(request.getFoodVariantId())
-                .orElseThrow(() -> new ResourceNotFoundException("Variant not found"));
+    public CartService(CartRepository cartRepo, CartItemRepository cartItemRepo,
+                       UserRepository userRepo, FoodVariantService variants) {
+        this.cartRepo = cartRepo;
+        this.cartItemRepo = cartItemRepo;
+        this.userRepo = userRepo;
+        this.variants = variants;
     }
 
-    Optional<CartItem> existingItem = cartItemRepo
-            .findByCartIdAndFoodItemIdAndVariantId(cart.getId(), foodItem.getId(),
-                    variant != null ? variant.getId() : null);
-
-    CartItem savedItem;
-    if (existingItem.isPresent()) {
-        CartItem item = existingItem.get();
-        item.setQuantity(item.getQuantity() + request.getQuantity());
-        savedItem = cartItemRepo.save(item);
-    } else {
-        CartItem newItem = new CartItem();
-        newItem.setCart(cart);
-        newItem.setFoodItem(foodItem);
-        newItem.setVariant(variant);
-        newItem.setQuantity(request.getQuantity());
-        savedItem = cartItemRepo.save(newItem);
+    private Cart createCartForUser(String username) {
+        Cart cart = new Cart();
+        cart.setUser(userRepo.findByUserName(username).orElseThrow());
+        return cartRepo.save(cart);
     }
-    String foodName = savedItem.getFoodItem().getName();
-    String variantName = (savedItem.getVariant() != null) ? savedItem.getVariant().getName() : "Default";
-    BigDecimal unitPrice = savedItem.getFoodItem().getPrice(); // Consider using variant override logic if needed
-    int quantity = savedItem.getQuantity();
-    BigDecimal subtotal = unitPrice.multiply(BigDecimal.valueOf(quantity));
 
-    return new CartItemResponseDTO(
-        savedItem.getId(),
-        foodName,
-        variantName,
-        unitPrice,
-        quantity,
-        subtotal
-    );
-    
-    
-}
-	public void updateCartItem(CartUpdateRequest request, String username) {
-	    Cart cart = getCartForUser(username);
+    public CartItemResponseDTO addItemToCart(AddToCartRequest request, String username) {
+        FoodVariant variant = variants.require(request.getFoodVariantId());
+        FoodItem food = variant.getFoodItem();
+        if (!food.getId().equals(request.getFoodItemId())) {
+            throw new BadRequestException("Variant does not belong to this food item.");
+        }
+        checkAvailable(food);
+        Cart cart = cartRepo.findByUserUserName(username).orElseGet(() -> createCartForUser(username));
+        CartItem item = cartItemRepo.findByCartIdAndFoodItemIdAndVariantId(cart.getId(), food.getId(), variant.getId())
+                .orElseGet(CartItem::new);
+        int quantity = item.getQuantity() + request.getQuantity();
+        if (quantity > 10) throw new BadRequestException("Maximum quantity per variant is 10.");
+        item.setCart(cart);
+        item.setFoodItem(food);
+        item.setVariant(variant);
+        item.setQuantity(quantity);
+        return view(cartItemRepo.save(item));
+    }
 
-	    CartItem item = cartItemRepo.findById(request.getCartItemId())
-	        .orElseThrow(() -> new ResourceNotFoundException("Cart item not found"));
+    static void checkAvailable(FoodItem food) {
+        if (!food.getIsActive() || !food.getCategory().isActive()) {
+            throw new BadRequestException("Food item is unavailable.");
+        }
+    }
 
-	    if (!item.getCart().getId().equals(cart.getId())) {
-	        throw new AccessDeniedException("Item does not belong to user's cart");
-	    }
+    private CartItem owned(Long id, String username) {
+        return cartItemRepo.findByIdAndCartUserUserName(id, username)
+                .orElseThrow(() -> new ResourceNotFoundException("Cart item not found."));
+    }
 
-	    int quantity = request.getQuantity();
-	    if (quantity <= 0) {
-	        cartItemRepo.delete(item); 
-	    } else {
-	        item.setQuantity(quantity);
-	        cartItemRepo.save(item);
-	    }
-	}
-	
-	public void removeItem(Long cartItemId, String username) {
-	    CartItem item = cartItemRepo.findByIdAndCartUserUserName(cartItemId, username)
-	        .orElseThrow(() -> new AccessDeniedException("Item not found in your cart"));
+    public CartItemResponseDTO updateCartItem(Long id, int quantity, String username) {
+        CartItem item = owned(id, username);
+        checkAvailable(item.getFoodItem());
+        item.setQuantity(quantity);
+        return view(item);
+    }
 
-	    cartItemRepo.delete(item);
-	}
-	
-	public void clearCart(String username) {
-	    Cart cart = cartRepo.findByUserUserName(username)
-	            .orElseThrow(() -> new ResourceNotFoundException("Cart not found"));
+    public void removeItem(Long id, String username) { cartItemRepo.delete(owned(id, username)); }
 
-	    cartItemRepo.deleteByCartId(cart.getId());
-	}
-	
-	public CartResponseDTO getCartWithTotal(String username) {
-	    Cart cart = getCartForUser(username); // already exists
-	    List<CartItem> items = cart.getItem();
+    public void clearCart(String username) {
+        cartRepo.findByUserUserName(username).ifPresent(cart -> cartItemRepo.deleteByCartId(cart.getId()));
+    }
 
-	    List<CartItemResponseDTO> itemDTOs = items.stream().map(item -> {
-	        String foodName = item.getFoodItem().getName();
-	        String variantName = (item.getVariant() != null) ? item.getVariant().getName() : "Default";
-	        BigDecimal unitPrice = item.getFoodItem().getPrice(); // Adjust if variant overrides price
-	        int quantity = item.getQuantity();
-	        BigDecimal subtotal = unitPrice.multiply(BigDecimal.valueOf(quantity));
+    private CartItemResponseDTO view(CartItem item) {
+        BigDecimal price = item.getVariant().getPrice();
+        return new CartItemResponseDTO(item.getId(), item.getFoodItem().getName(), item.getVariant().getName(),
+                price, item.getQuantity(), price.multiply(BigDecimal.valueOf(item.getQuantity())));
+    }
 
-	        return new CartItemResponseDTO(
-	                item.getId(),
-	                foodName,
-	                variantName,
-	                unitPrice,
-	                quantity,
-	                subtotal
-	        );
-	    }).toList();
-
-	    BigDecimal totalPrice = itemDTOs.stream()
-	            .map(CartItemResponseDTO::getSubtotal)
-	            .reduce(BigDecimal.ZERO, BigDecimal::add);
-
-	    return new CartResponseDTO(itemDTOs, totalPrice);
-	}
-	
+    @Transactional(readOnly=true)
+    public CartResponseDTO getCartWithTotal(String username) {
+        List<CartItemResponseDTO> items = cartRepo.fetchCartWithItems(username).stream()
+                .flatMap(cart -> cart.getItem().stream()).map(this::view).toList();
+        BigDecimal total = items.stream().map(CartItemResponseDTO::getSubtotal).reduce(BigDecimal.ZERO, BigDecimal::add);
+        return new CartResponseDTO(items, total);
+    }
 }

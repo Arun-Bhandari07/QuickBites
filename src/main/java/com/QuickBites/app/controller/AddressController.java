@@ -1,8 +1,10 @@
 package com.QuickBites.app.controller;
 
-import java.util.List;
+import com.QuickBites.app.utilities.Pages;
+import org.springframework.data.web.PagedModel;
+import org.springframework.web.bind.annotation.RequestParam;
 
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -26,8 +28,18 @@ import jakarta.validation.Valid;
 @Tag(name="Address Access", description = "Access address of User")
 public class AddressController {
 
-    @Autowired
-    private AddressService addressService;
+    private final AddressService addressService;
+    public AddressController(AddressService addressService) { this.addressService = addressService; }
+
+    @GetMapping("/{addressId}")
+    public AddressResponseDTO get(@PathVariable Long addressId, Authentication auth) {
+        return addressService.get(addressId, auth.getName());
+    }
+
+    @PutMapping("/{addressId}")
+    public AddressResponseDTO update(@PathVariable Long addressId, @Valid @RequestBody AddressRequestDTO body, Authentication auth) {
+        return addressService.update(addressId, body, auth.getName());
+    }
 
     @PostMapping
     public ResponseEntity<AddressResponseDTO> saveAddress(@Valid @RequestBody AddressRequestDTO dto,
@@ -38,10 +50,9 @@ public class AddressController {
     }
 
     @GetMapping
-    public ResponseEntity<List<AddressResponseDTO>> getUserAddresses(Authentication authentication) {
-        String username = authentication.getName();
-        List<AddressResponseDTO> addresses = addressService.getAddressesForUser(username);
-        return ResponseEntity.ok(addresses);
+    public PagedModel<AddressResponseDTO> getUserAddresses(Authentication authentication,
+            @RequestParam(defaultValue="0") int page, @RequestParam(defaultValue="20") int size) {
+        return new PagedModel<>(addressService.getAddressesForUser(authentication.getName(), Pages.byId(page, size)));
     }
 
     @DeleteMapping("/{addressId}")
@@ -52,4 +63,3 @@ public class AddressController {
         return ResponseEntity.noContent().build();
     }
 }
-
