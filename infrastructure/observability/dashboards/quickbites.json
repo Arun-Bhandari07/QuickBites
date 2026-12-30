@@ -1,0 +1,14 @@
+{
+  "uid":"quickbites", "title":"QuickBites • Restaurant operations", "schemaVersion":41,
+  "time":{"from":"now-1h","to":"now"}, "refresh":"15s",
+  "panels":[
+    {"id":1,"title":"Requests/s by status","type":"timeseries","gridPos":{"x":0,"y":0,"w":12,"h":8},"targets":[{"refId":"A","expr":"sum by(status)(rate(http_server_requests_seconds_count[5m]))"}]},
+    {"id":2,"title":"p95 request time (seconds)","type":"timeseries","gridPos":{"x":12,"y":0,"w":12,"h":8},"targets":[{"refId":"A","expr":"histogram_quantile(0.95,sum by(le)(rate(http_server_requests_seconds_bucket[5m])))"}]},
+    {"id":3,"title":"Pending and dead letters","type":"timeseries","gridPos":{"x":0,"y":8,"w":12,"h":8},"targets":[{"refId":"A","expr":"quickbites_events_pending"},{"refId":"B","expr":"quickbites_events_dead"}]},
+    {"id":4,"title":"Dispatch and payment backlog","type":"timeseries","gridPos":{"x":12,"y":8,"w":12,"h":8},"targets":[{"refId":"A","expr":"quickbites_dispatch_waiting"},{"refId":"B","expr":"quickbites_payments_overdue"},{"refId":"C","expr":"quickbites_refunds_attention"}]},
+    {"id":5,"title":"Database pool","type":"timeseries","gridPos":{"x":0,"y":16,"w":12,"h":8},"targets":[{"refId":"A","expr":"hikaricp_connections_active"},{"refId":"B","expr":"hikaricp_connections_pending"}]},
+    {"id":6,"title":"JVM heap (bytes)","type":"timeseries","gridPos":{"x":12,"y":16,"w":12,"h":8},"targets":[{"refId":"A","expr":"sum(jvm_memory_used_bytes{area=\"heap\"})"}]},
+    {"id":7,"title":"Processed events/s","type":"timeseries","gridPos":{"x":0,"y":24,"w":12,"h":8},"targets":[{"refId":"A","expr":"sum by(kind)(rate(quickbites_events_processed_total[5m]))"}]},
+    {"id":8,"title":"Rate limited requests/s","type":"timeseries","gridPos":{"x":12,"y":24,"w":12,"h":8},"targets":[{"refId":"A","expr":"sum by(policy)(rate(quickbites_ratelimit_rejected_total[5m]))"}]}
+  ]
+}

@@ -1,0 +1,6 @@
+apiVersion: 1
+providers:
+  - name: QuickBites
+    type: file
+    options:
+      path: /var/lib/quickbites

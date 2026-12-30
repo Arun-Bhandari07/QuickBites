@@ -1,0 +1,98 @@
+name: quickbites-production
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: quickbites
+      POSTGRES_DB: quickbites_production
+      POSTGRES_PASSWORD: ${QB_DB_PASSWORD:?set QB_DB_PASSWORD}
+    volumes: [database:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U quickbites -d quickbites_production']
+      interval: 5s
+      timeout: 3s
+      retries: 15
+  redis:
+    image: redis:7.4-alpine
+    command: [redis-server, --maxmemory, 128mb, --maxmemory-policy, noeviction]
+    healthcheck:
+      test: [CMD,redis-cli,ping]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  mailpit:
+    image: axllent/mailpit:v1.27
+    ports: ['127.0.0.1:8025:8025']
+  api:
+    build: .
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    ports: ['127.0.0.1:8080:8080']
+    stop_grace_period: 45s
+    restart: on-failure:3
+    environment:
+      QB_DB_URL: jdbc:postgresql://postgres/quickbites_production
+      QB_DB_PASSWORD: ${QB_DB_PASSWORD:?set QB_DB_PASSWORD}
+      QB_REDIS_URL: redis://redis:6379
+      QB_JWT_SECRET: ${QB_JWT_SECRET:?set QB_JWT_SECRET}
+      QB_ADMIN_PASSWORD: ${QB_ADMIN_PASSWORD:-}
+      QB_DOCS: ${QB_DOCS:-false}
+      QB_EMAIL_ENABLED: ${QB_EMAIL_ENABLED:-false}
+      QB_SMTP_HOST: mailpit
+      QB_SMTP_TLS: 'false'
+      QB_MANAGEMENT_ADDRESS: 0.0.0.0
+      QB_OTLP_ENDPOINT: http://collector:4318/v1/traces
+      QB_STRIPE_KEY: ${QB_STRIPE_KEY:-}
+      QB_STRIPE_WEBHOOK_SECRET: ${QB_STRIPE_WEBHOOK_SECRET:-}
+      QB_PROVIDER_NAMESPACE: ${QB_PROVIDER_NAMESPACE:-quickbites-local}
+      QB_ORS_KEY: ${QB_ORS_KEY:-}
+      QB_CLOUDINARY_URL: ${QB_CLOUDINARY_URL:-}
+      LOGGING_FILE_NAME: /logs/app.log
+      LOGGING_STRUCTURED_FORMAT_FILE: logstash
+      LOGGING_LOGBACK_ROLLINGPOLICY_MAX_HISTORY: 2
+      LOGGING_LOGBACK_ROLLINGPOLICY_TOTAL_SIZE_CAP: 250MB
+    volumes: [logs:/logs]
+    healthcheck:
+      test: [CMD-SHELL, 'wget -q -O /dev/null http://127.0.0.1:9091/actuator/health/readiness']
+      start_period: 50s
+      interval: 15s
+      timeout: 5s
+      retries: 3
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    ports: ['127.0.0.1:9090:9090']
+    volumes:
+      - ./infrastructure/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infrastructure/observability/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - metrics:/prometheus
+  grafana:
+    image: grafana/grafana:12.1.1
+    ports: ['127.0.0.1:3001:3000']
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${QB_GRAFANA_PASSWORD:?set QB_GRAFANA_PASSWORD}
+      GF_USERS_ALLOW_SIGN_UP: 'false'
+    volumes:
+      - ./infrastructure/observability/grafana/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./infrastructure/observability/grafana/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./infrastructure/observability/dashboards:/var/lib/quickbites:ro
+      - dashboard:/var/lib/grafana
+  collector:
+    image: otel/opentelemetry-collector-contrib:0.135.0
+    command: ['--config=/etc/collector.yml']
+    depends_on: [api]
+    volumes:
+      - ./infrastructure/observability/collector.yml:/etc/collector.yml:ro
+      - logs:/logs:ro
+  tempo:
+    image: grafana/tempo:2.8.2
+    command: ['-config.file=/etc/tempo.yml']
+    volumes: ['./infrastructure/observability/tempo.yml:/etc/tempo.yml:ro']
+  loki:
+    image: grafana/loki:3.5.4
+    command: ['-config.file=/etc/loki/local-config.yaml']
+volumes:
+  database:
+  logs:
+  metrics:
+  dashboard:
