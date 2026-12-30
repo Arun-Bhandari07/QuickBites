@@ -1,0 +1,93 @@
+spring:
+  application.name: quickbites
+  servlet.multipart:
+    max-file-size: 3MB
+    max-request-size: 4MB
+  lifecycle.timeout-per-shutdown-phase: 25s
+  datasource:
+    url: ${QB_DB_URL:jdbc:postgresql://localhost:5432/quickbites_production}
+    username: ${QB_DB_USER:quickbites}
+    password: ${QB_DB_PASSWORD}
+    hikari:
+      maximum-pool-size: ${QB_DB_POOL:16}
+      connection-timeout: 3000
+      validation-timeout: 1500
+      data-source-properties:
+        connectTimeout: 3
+        socketTimeout: 20
+        options: '-c lock_timeout=2500 -c statement_timeout=10000 -c idle_in_transaction_session_timeout=15000'
+  jpa:
+    open-in-view: false
+    hibernate.ddl-auto: validate
+    properties.hibernate.jdbc.time_zone: UTC
+  data.redis:
+    repositories.enabled: false
+    url: ${QB_REDIS_URL:redis://localhost:6379}
+    connect-timeout: 500ms
+    timeout: 300ms
+  jackson.deserialization.fail-on-unknown-properties: true
+  task.scheduling.pool.size: 4
+  mail:
+    host: ${QB_SMTP_HOST:localhost}
+    port: ${QB_SMTP_PORT:1025}
+    username: ${QB_SMTP_USER:}
+    password: ${QB_SMTP_PASSWORD:}
+    properties.mail.smtp:
+      auth: ${QB_SMTP_AUTH:false}
+      starttls.enable: ${QB_SMTP_TLS:true}
+      starttls.required: ${QB_SMTP_TLS:true}
+      connectiontimeout: 2000
+      timeout: 4000
+      writetimeout: 4000
+server:
+  shutdown: graceful
+  error:
+    include-message: never
+    include-stacktrace: never
+  tomcat:
+    threads.max: 100
+    connection-timeout: 5s
+    max-swallow-size: 1MB
+  forward-headers-strategy: none
+springdoc:
+  api-docs.enabled: ${QB_DOCS:false}
+  swagger-ui.enabled: ${QB_DOCS:false}
+management:
+  server:
+    port: 9091
+    address: ${QB_MANAGEMENT_ADDRESS:127.0.0.1}
+  endpoints.web.exposure.include: health,prometheus
+  endpoint.health:
+    probes.enabled: true
+    show-details: never
+    group.readiness.include: readinessState,db,redis
+  health.mail.enabled: false
+  metrics:
+    tags.application: quickbites
+    distribution.percentiles-histogram.http.server.requests: true
+  tracing.sampling.probability: ${QB_TRACE_SAMPLE:0.1}
+  otlp.tracing.endpoint: ${QB_OTLP_ENDPOINT:http://localhost:4318/v1/traces}
+logging:
+  structured.format.console: logstash
+  level:
+    org.hibernate.engine.jdbc.spi.SqlExceptionHelper: OFF
+    org.springframework.web.socket.config.WebSocketMessageBrokerStats: WARN
+quickbites:
+  jwt-secret: ${QB_JWT_SECRET}
+  admin-password: ${QB_ADMIN_PASSWORD:}
+  email-enabled: ${QB_EMAIL_ENABLED:false}
+  sender: ${QB_SENDER:no-reply@quickbites.invalid}
+  stripe-key: ${QB_STRIPE_KEY:}
+  stripe-webhook-secret: ${QB_STRIPE_WEBHOOK_SECRET:}
+  cloudinary: ${QB_CLOUDINARY_URL:}
+  payment-window: 30m
+  pricing:
+    delivery-fee: ${QB_DELIVERY_FEE:20}
+    free-above: ${QB_FREE_ABOVE:1200}
+  limits:
+    enabled: true
+    login: 5
+    signup: 5
+    read: 300
+    write: 60
+    checkout: 10

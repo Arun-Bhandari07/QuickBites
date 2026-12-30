@@ -2,6 +2,7 @@ HELP.md
 .metadata/
 .env
 .env.*
+!.env.example
 .gradle
 build/
 !gradle/wrapper/gradle-wrapper.jar
